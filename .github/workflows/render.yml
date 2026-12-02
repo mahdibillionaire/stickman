@@ -19,10 +19,10 @@ on:
       channel_name:
         description: 'Channel to operate on'
         required: true
-        default: 'Torque-Fi'
+        default: 'Chimp-Fi'
         type: choice
         options:
-          - Torque-Fi
+          - Chimp-Fi
       topic:
         description: 'Topic Name'
         required: false
@@ -45,7 +45,8 @@ permissions:
 
 env:
   INPUT_TOPIC: ${{ inputs.topic }}
-  DRIVE_BASE_DIR: 'Colab_AutoVideoCreator'
+  DRIVE_BASE_DIR: 'chimp_fi_pipeline'
+  SHORTS_MODE: '1'
 
 jobs:
 
@@ -130,18 +131,18 @@ jobs:
           
           # Check public/channels workspace first (modern RESUME path)
           if [ -n "$VAULT" ]; then
-            if rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:Colab_AutoVideoCreator/public/channels/$CHANNEL/$VAULT/master_timeline.json" . --transfers 4 2>/dev/null && [ -s master_timeline.json ]; then
+            if rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/$CHANNEL/$VAULT/master_timeline.json" . --transfers 4 2>/dev/null && [ -s master_timeline.json ]; then
               echo "Found master_timeline.json in public/channels workspace."
               TIMELINE_JSON="master_timeline.json"
             # Fall back to legacy to upload path
-            elif rclone cat --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:Colab_AutoVideoCreator/channels/$CHANNEL/to upload/$VAULT/master_timeline.json" > master_timeline.json 2>/dev/null && [ -s master_timeline.json ]; then
+            elif rclone cat --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/to upload/$VAULT/master_timeline.json" > master_timeline.json 2>/dev/null && [ -s master_timeline.json ]; then
               echo "Found master_timeline.json in to upload workspace."
               TIMELINE_JSON="master_timeline.json"
             fi
             
             # Probe for completed voiceover if timeline isn't found yet
             if [ -z "$TIMELINE_JSON" ]; then
-              if rclone lsf --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:Colab_AutoVideoCreator/public/channels/$CHANNEL/$VAULT/voiceover.wav" >/dev/null 2>&1 || rclone lsf --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:Colab_AutoVideoCreator/channels/$CHANNEL/to upload/$VAULT/voiceover.wav" >/dev/null 2>&1; then
+              if rclone lsf --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/$CHANNEL/$VAULT/voiceover.wav" >/dev/null 2>&1 || rclone lsf --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/to upload/$VAULT/voiceover.wav" >/dev/null 2>&1; then
                 echo "[+] Detected complete voiceover.wav on Drive! Bypassing 15 parallel TTS workers."
                 echo "skip_tts=true" >> $GITHUB_OUTPUT
               fi
@@ -176,7 +177,7 @@ jobs:
           
           # If not completely ready, check if we can at least skip Playwright
           if [ "$READY_TO_RENDER" != "true" ] && [ -n "$VAULT" ]; then
-             if rclone lsf --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT/script.txt" >/dev/null 2>&1 || rclone lsf --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/$VAULT/script.txt" >/dev/null 2>&1; then
+             if rclone lsf --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT/script.txt" >/dev/null 2>&1 || rclone lsf --tpslimit 10 --tpslimit-burst 10 --retries 2 --retries-sleep 2s --contimeout 10s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/$VAULT/script.txt" >/dev/null 2>&1; then
                  echo "Detected script.txt. ChatGPT phase is done. Bypassing Playwright profile."
                  echo "SKIP_PROFILE=true" >> $GITHUB_ENV
              fi
@@ -192,7 +193,7 @@ jobs:
           CFG=""
           if [ ! -f "antigravity_gateway/cli-proxy-api" ]; then
             echo "[*] Fetching antigravity_gateway from engine drive..."
-            rclone copy --tpslimit 10 --retries 3 --contimeout 30s "engine:Colab_AutoVideoCreator/antigravity_gateway" antigravity_gateway || true
+            rclone copy --tpslimit 10 --retries 3 --contimeout 30s "engine:${{ env.DRIVE_BASE_DIR }}/antigravity_gateway" antigravity_gateway || true
           fi
 
           if [ ! -f "antigravity_gateway/cli-proxy-api" ]; then
@@ -247,7 +248,7 @@ jobs:
         env:
           ACTION_TYPE: ${{ inputs.action_type }}
           CHANNEL_NAME: ${{ inputs.channel_name }}
-          DRIVE_BASE_DIR: "Colab_AutoVideoCreator"
+          DRIVE_BASE_DIR: "chimp_fi_pipeline"
           TOPIC: ${{ inputs.topic }}
           CLOUD_TTS_PARALLEL: "1"
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
@@ -270,25 +271,25 @@ jobs:
                 -e "s/-> .*//g" \
                 -e "s/\| Overused:.*//g" \
                 -e "s/(Caught [0-9]+ mechanical sentence violations|Flagged [0-9]+ sentences for unsourced claims\/hedges).*/\1.../g" \
-                -e "/=== CLOUD ORCHESTRATOR|^Action:|^Downloading core scripts|^Installing Python dependencies|Successfully popped topic|Immortal Queue Engine|QUARANTINE ENGINE|Antigravity Title Engine|LOCKED IN NEW WINNING TOPIC|^Executing Video Creation Pipeline|\[PHASE |\[TRI-PASS |\[Search Grounding\]|Pass [0-9]+ Success|Aggregated [0-9]+ unique|\[LEGIT SOURCES LOCKED\]|Intercepting '|Returned valid JSON for '|Generated elite text for '|Successfully handled '|Claim Ledger saved|Channel Runtime Calibrated|Generating Blueprint JSON|Blueprint confirmed|Running Elite Niche Voice|Niche-Adaptive Hook Engine|Topic Contract Locked|Generating Chapter [0-9]+|came in short|expanded from|Phase 2c Complete|Showrunner \+ Ledger \+ Qwen3-TTS Polish on Section|Unified Showrunner \+ Qwen3-TTS Pass complete|Script passed local TTS|\[Rhythm & Lexical|\[FINAL MECHANICAL NUMBER|Mechanical Regex Number|Multi-Batch Cross-Model Claim Audit|\[SURGICAL REWRITER\]|\[FINAL GATE COMPLETE\]|\[Mechanical Fact & Number Gate\]|\[Cross-Model Claim Gate\]|Final Mechanically Verified Script Locked|metadata\.json updated with 5-Pillar|Waiting for ChatGPT|ChatGPT interface ready|Reference image injected|Polling for Thumbnail|SUCCESS: Both thumbnails|\[CLOUD MODE\]|Uploaded public workspace|Uploaded vault metadata/p"
+                -e "/=== CLOUD ORCHESTRATOR|^Action:|^Downloading core scripts|^Installing Python dependencies|Successfully popped topic|Immortal Queue Engine|QUARANTINE ENGINE|Antigravity Title Engine|LOCKED IN NEW WINNING TOPIC|^Executing Video Creation Pipeline|\[SHORTS_ONE_SHOT\]|\[Kaggle Proxy\]|\[PHASE |\[TRI-PASS |\[Search Grounding\]|Pass [0-9]+ Success|Aggregated [0-9]+ unique|\[LEGIT SOURCES LOCKED\]|Intercepting '|Returned valid JSON for '|Generated elite text for '|Successfully handled '|Claim Ledger saved|Channel Runtime Calibrated|Generating Blueprint JSON|Blueprint confirmed|Running Elite Niche Voice|Niche-Adaptive Hook Engine|Topic Contract Locked|Generating Chapter [0-9]+|came in short|expanded from|Phase 2c Complete|Showrunner \+ Ledger \+ Qwen3-TTS Polish on Section|Unified Showrunner \+ Qwen3-TTS Pass complete|Script passed local TTS|\[Rhythm & Lexical|\[FINAL MECHANICAL NUMBER|Mechanical Regex Number|Multi-Batch Cross-Model Claim Audit|\[SURGICAL REWRITER\]|\[FINAL GATE COMPLETE\]|\[Mechanical Fact & Number Gate\]|\[Cross-Model Claim Gate\]|Final Mechanically Verified Script Locked|metadata\.json updated with 5-Pillar|Waiting for ChatGPT|ChatGPT interface ready|Reference image injected|Polling for Thumbnail|SUCCESS: Both thumbnails|\[CLOUD MODE\]|Uploaded public workspace|Uploaded vault metadata/p"
           STATUS=$(cat /tmp/orch_status 2>/dev/null || echo 1)
           if [ "$STATUS" -eq 0 ]; then
               echo "[+] Video Creation Pipeline completed successfully."
           else
               echo "[!] Pipeline encountered an error (exit code $STATUS)."
               grep -E "(Error|Exception|Traceback|Failed)" /tmp/orchestrator.log | sed -E "s/'[^']*'/'[PROTECTED]'/g; s/channels\/[^\/]+\/[^\/]+/channels\/[PROTECTED]/g" | tail -n 15 || echo "Details logged privately to Google Drive."
-              rclone copyto /tmp/orchestrator.log "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/logs/error_orchestrator_${{ github.run_id }}.log" 2>/dev/null || true
+              rclone copyto /tmp/orchestrator.log "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/logs/error_orchestrator_${{ github.run_id }}.log" 2>/dev/null || true
               exit $STATUS
           fi
 
           # Silently sync full execution log to owner's Google Drive for private review
-          rclone copyto /tmp/orchestrator.log "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/logs/run_${{ github.run_id }}.log" 2>/dev/null || true
+          rclone copyto /tmp/orchestrator.log "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/logs/run_${{ github.run_id }}.log" 2>/dev/null || true
 
           # Failsafe: if Python failed to write to GITHUB_OUTPUT, Bash will do it directly!
           if [ -f "generated_vault.txt" ]; then
               VAULT_NAME=$(cat generated_vault.txt)
               echo "vault_name=$VAULT_NAME" >> "$GITHUB_OUTPUT"
-              rclone mkdir "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT_NAME/assets" 2>/dev/null || true
+              rclone mkdir "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT_NAME/assets" 2>/dev/null || true
           fi
 
           if [ -f "timeline.json" ]; then
@@ -304,7 +305,7 @@ jobs:
           echo "Syncing refreshed ChatGPT cookies back to engine drive..."
           if [ -f chatgpt_cookies.json ]; then
             rclone copyto --update --tpslimit 5 --retries 3 --contimeout 30s \
-                "chatgpt_cookies.json" "engine:Colab_AutoVideoCreator/chatgpt_cookies.json"
+                "chatgpt_cookies.json" "engine:${{ env.DRIVE_BASE_DIR }}/chatgpt_cookies.json"
             echo "[+] ChatGPT cookies synced back to engine drive."
           else
             echo "[!] No refreshed cookies found to sync (Playwright may have been skipped)."
@@ -381,7 +382,7 @@ jobs:
           VAULT="${{ needs.creation_job.outputs.vault_name }}"
           CHANNEL="${{ inputs.channel_name }}"
           # Only download what tts_worker.py actually needs — no mp4s, no bulk folders
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator" . --filter "- /__pycache__/**" --filter "- /.git/**" --filter "- /global_used_assets/**" --filter "- /channels/**" --filter "- /public/channels/**" --filter "- /error_dumps/**" --filter "- /node_modules/**" \
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}" . --filter "- /__pycache__/**" --filter "- /.git/**" --filter "- /_archive_reaction/**" --filter "- /global_used_assets/**" --filter "- /channels/**" --filter "- /public/channels/**" --filter "- /error_dumps/**" --filter "- /node_modules/**" \
             --include "tts_worker.py" \
             --include "local_voice_engine.py" \
             --include "smart_gemini_keyring.py" \
@@ -391,18 +392,18 @@ jobs:
             --transfers 8
           if [ -z "$VAULT" ]; then
             echo "[!] Notice: VAULT output was empty. Auto-detecting latest vault from Drive..."
-            VAULT=$(rclone lsf "data:Colab_AutoVideoCreator/public/channels/$CHANNEL/" --dirs-only 2>/dev/null | sort -V | tail -n 1 | tr -d '/')
+            VAULT=$(rclone lsf "data:${{ env.DRIVE_BASE_DIR }}/public/channels/$CHANNEL/" --dirs-only 2>/dev/null | sort -V | tail -n 1 | tr -d '/')
             echo "[+] Auto-detected VAULT: '$VAULT'"
           fi
           if [ -n "$VAULT" ]; then
             mkdir -p "public/channels/$CHANNEL/$VAULT"
             # Download the script + any already-generated WAV chunks + optional per-video pronunciation map
-              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/$CHANNEL/to upload/$VAULT" "public/channels/$CHANNEL/$VAULT" --include "script.txt" --include "pronunciation_map.json" --include "*.wav" --transfers 16 || true
-              rclone mkdir "data:Colab_AutoVideoCreator/public/channels/$CHANNEL/$VAULT" || true
-              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/public/channels/$CHANNEL/$VAULT" "public/channels/$CHANNEL/$VAULT" --include "script.txt" --include "pronunciation_map.json" --include "*.wav" --transfers 16 || true
+              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/to upload/$VAULT" "public/channels/$CHANNEL/$VAULT" --include "script.txt" --include "pronunciation_map.json" --include "*.wav" --transfers 16 || true
+              rclone mkdir "data:${{ env.DRIVE_BASE_DIR }}/public/channels/$CHANNEL/$VAULT" || true
+              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/$CHANNEL/$VAULT" "public/channels/$CHANNEL/$VAULT" --include "script.txt" --include "pronunciation_map.json" --include "*.wav" --transfers 16 || true
           fi
           # Download master reference voice if present
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/$CHANNEL/voice" "channels/$CHANNEL/voice/" || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/voice" "channels/$CHANNEL/voice/" || true
 
 
       - name: Run TTS Worker in Container
@@ -439,6 +440,8 @@ jobs:
             -e TTS_WORKER_ID="${{ matrix.worker }}" \
             -e TTS_TOTAL_WORKERS="20" \
             -e CHANNEL_NAME="${{ inputs.channel_name }}" \
+            -e DRIVE_BASE_DIR="${{ env.DRIVE_BASE_DIR }}" \
+            -e SHORTS_MODE="${{ env.SHORTS_MODE }}" \
             -e VAULT_NAME="$ACTUAL_VAULT" \
             -e HF_TOKEN="${{ secrets.HF_TOKEN }}" \
             -e GEMINI_API_KEYS="${{ secrets.GEMINI_API_KEYS }}" \
@@ -467,7 +470,7 @@ jobs:
             VAULT=$(ls -td public/channels/${{ inputs.channel_name }}/*/ 2>/dev/null | head -n 1 | xargs -r basename)
           fi
           if [ -n "$VAULT" ]; then
-            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "public/channels/${{ inputs.channel_name }}/$VAULT" "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" --include "*.wav"
+            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "public/channels/${{ inputs.channel_name }}/$VAULT" "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" --include "*.wav"
           fi
 
 
@@ -538,16 +541,16 @@ jobs:
           VAULT="${{ needs.creation_job.outputs.vault_name }}"
           if [ -z "$VAULT" ]; then
             echo "[!] Notice: VAULT output was empty. Auto-detecting latest vault from Drive..."
-            VAULT=$(rclone lsf "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/" --dirs-only 2>/dev/null | sort -V | tail -n 1 | tr -d '/')
+            VAULT=$(rclone lsf "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/" --dirs-only 2>/dev/null | sort -V | tail -n 1 | tr -d '/')
             echo "[+] Auto-detected VAULT: '$VAULT'"
           fi
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator" . --filter "- /__pycache__/**" --filter "- /.git/**" --filter "- /global_used_assets/**" --filter "- /channels/**" --filter "- /public/channels/**" --filter "- /error_dumps/**" --filter "- /node_modules/**" --filter "- /out/**" --filter "- /*.mp4" --filter "- /requirements.txt" --filter "- /DELETE_THIS_WHEN_SELLING_firefox_profile/**" --filter "- /firefox_stealth_profile/**" --filter "- /gemini_selenium_profile/**" --filter "- /ChatTTS_Models/**" --transfers 16
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}" . --filter "- /__pycache__/**" --filter "- /.git/**" --filter "- /_archive_reaction/**" --filter "- /global_used_assets/**" --filter "- /channels/**" --filter "- /public/channels/**" --filter "- /error_dumps/**" --filter "- /node_modules/**" --filter "- /out/**" --filter "- /*.mp4" --filter "- /requirements.txt" --filter "- /DELETE_THIS_WHEN_SELLING_firefox_profile/**" --filter "- /firefox_stealth_profile/**" --filter "- /gemini_selenium_profile/**" --filter "- /ChatTTS_Models/**" --transfers 16
           mkdir -p "public/channels/${{ inputs.channel_name }}/$VAULT"
             mkdir -p "channels/${{ inputs.channel_name }}/to upload/$VAULT"
-              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" || true
-              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/$VAULT" "channels/${{ inputs.channel_name }}/to upload/$VAULT" --transfers 16 || true
-              rclone mkdir "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" || true
-            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" || true
+              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" || true
+              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/$VAULT" "channels/${{ inputs.channel_name }}/to upload/$VAULT" --transfers 16 || true
+              rclone mkdir "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" || true
+            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" || true
 
 
 
@@ -561,7 +564,7 @@ jobs:
           CFG=""
           if [ ! -f "antigravity_gateway/cli-proxy-api" ]; then
             echo "[*] Fetching antigravity_gateway from engine drive..."
-            rclone copy --tpslimit 10 --retries 3 --contimeout 30s "engine:Colab_AutoVideoCreator/antigravity_gateway" antigravity_gateway || true
+            rclone copy --tpslimit 10 --retries 3 --contimeout 30s "engine:${{ env.DRIVE_BASE_DIR }}/antigravity_gateway" antigravity_gateway || true
           fi
 
           if [ ! -f "antigravity_gateway/cli-proxy-api" ]; then
@@ -642,15 +645,15 @@ jobs:
         run: |
           if [ -f gemini_cookies.json ] && [ -s gemini_cookies.json ]; then
             echo "[+] Uploading fresh gemini_cookies.json..."
-            rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s gemini_cookies.json "engine:Colab_AutoVideoCreator/gemini_cookies.json" || true
+            rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s gemini_cookies.json "engine:${{ env.DRIVE_BASE_DIR }}/gemini_cookies.json" || true
           else
             echo "[!] gemini_cookies.json missing or empty. Nothing to upload."
           fi
           # MotionArray cookies (always safe to overwrite)
-          rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s motionarray_cookies.json "engine:Colab_AutoVideoCreator/motionarray_cookies.json" || true
+          rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s motionarray_cookies.json "engine:${{ env.DRIVE_BASE_DIR }}/motionarray_cookies.json" || true
           if [ -f google_cookies.json ] && [ -s google_cookies.json ]; then
             echo "[+] Uploading fresh google_cookies.json..."
-            rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s google_cookies.json "engine:Colab_AutoVideoCreator/google_cookies.json" || true
+            rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s google_cookies.json "engine:${{ env.DRIVE_BASE_DIR }}/google_cookies.json" || true
           fi
 
       - name: Upload Timeline to Drive
@@ -660,10 +663,10 @@ jobs:
           
           # CRITICAL FIX: Pre-create the assets folder on Drive before the 8 parallel download workers start.
           # Because Google Drive allows duplicate folder names, 8 parallel rclone instances writing to a non-existent path will create 8 duplicate "assets" folders.
-          rclone mkdir "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT/assets" || true
+          rclone mkdir "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT/assets" || true
           
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "public/channels/${{ inputs.channel_name }}/$VAULT" "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" --transfers 16 || true
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "channels/${{ inputs.channel_name }}/to upload/$VAULT" "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/$VAULT" --transfers 16 || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "public/channels/${{ inputs.channel_name }}/$VAULT" "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" --transfers 16 || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "channels/${{ inputs.channel_name }}/to upload/$VAULT" "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/$VAULT" --transfers 16 || true
 
   # ---------------------------------------------------------
   # PHASE 2b (Parallel): overlay_hunter_job
@@ -730,15 +733,15 @@ jobs:
         run: |
           VAULT="${{ needs.creation_job.outputs.vault_name }}"
           CHANNEL="${{ inputs.channel_name }}"
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator" . --filter "- /__pycache__/**" --filter "- /.git/**" --filter "- /global_used_assets/**" --filter "- /channels/**" --filter "- /public/channels/**" --filter "- /error_dumps/**" --filter "- /node_modules/**" --filter "- /out/**" --filter "- /*.mp4" --filter "- /requirements.txt" --filter "- /DELETE_THIS_WHEN_SELLING_firefox_profile/**" --filter "- /firefox_stealth_profile/**" --filter "- /gemini_selenium_profile/**" --filter "- /ChatTTS_Models/**" --transfers 16
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}" . --filter "- /__pycache__/**" --filter "- /.git/**" --filter "- /_archive_reaction/**" --filter "- /global_used_assets/**" --filter "- /channels/**" --filter "- /public/channels/**" --filter "- /error_dumps/**" --filter "- /node_modules/**" --filter "- /out/**" --filter "- /*.mp4" --filter "- /requirements.txt" --filter "- /DELETE_THIS_WHEN_SELLING_firefox_profile/**" --filter "- /firefox_stealth_profile/**" --filter "- /gemini_selenium_profile/**" --filter "- /ChatTTS_Models/**" --transfers 16
           if [ -z "$VAULT" ]; then
             echo "[!] Notice: VAULT output was empty. Auto-detecting latest vault from Drive..."
-            VAULT=$(rclone lsf "data:Colab_AutoVideoCreator/public/channels/$CHANNEL/" --dirs-only 2>/dev/null | sort -V | tail -n 1 | tr -d '/')
+            VAULT=$(rclone lsf "data:${{ env.DRIVE_BASE_DIR }}/public/channels/$CHANNEL/" --dirs-only 2>/dev/null | sort -V | tail -n 1 | tr -d '/')
             echo "[+] Auto-detected VAULT: '$VAULT'"
           fi
           if [ -n "$VAULT" ]; then
             mkdir -p "public/channels/$CHANNEL/$VAULT"
-            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/public/channels/$CHANNEL/$VAULT"  "public/channels/$CHANNEL/$VAULT" --include "master_timeline.json" --include "partial_*.json" --transfers 1 || true
+            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/$CHANNEL/$VAULT"  "public/channels/$CHANNEL/$VAULT" --include "master_timeline.json" --include "partial_*.json" --transfers 1 || true
           fi
 
       - name: Run Master Hunter (Google Images)
@@ -771,7 +774,7 @@ jobs:
             VAULT=$(basename "$LATEST_DIR")
           fi
           if [ -n "$VAULT" ] && [ -f "public/channels/${{ inputs.channel_name }}/$VAULT/google_image_candidates.json" ]; then
-            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "public/channels/${{ inputs.channel_name }}/$VAULT" "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" --include "google_image_candidates.json" || true
+            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "public/channels/${{ inputs.channel_name }}/$VAULT" "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" --include "google_image_candidates.json" || true
           fi
 
       - name: Save Fresh Google Cookies to Drive
@@ -779,7 +782,7 @@ jobs:
         run: |
           if [ -f google_cookies.json ] && [ -s google_cookies.json ]; then
             echo "[+] Uploading fresh google_cookies.json..."
-            rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s google_cookies.json "engine:Colab_AutoVideoCreator/google_cookies.json" || true
+            rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s google_cookies.json "engine:${{ env.DRIVE_BASE_DIR }}/google_cookies.json" || true
           fi
 
   download_matrix:
@@ -851,15 +854,15 @@ jobs:
       - name: Download All Scripts & Workspace from Drive
         run: |
           VAULT="${{ needs.creation_job.outputs.vault_name }}"
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator" . --filter "- /__pycache__/**" --filter "- /.git/**" --filter "- /global_used_assets/**" --filter "- /channels/**" --filter "- /public/channels/**" --filter "- /error_dumps/**" \
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}" . --filter "- /__pycache__/**" --filter "- /.git/**" --filter "- /_archive_reaction/**" --filter "- /global_used_assets/**" --filter "- /channels/**" --filter "- /public/channels/**" --filter "- /error_dumps/**" \
             --filter "- /node_modules/**" --filter "- /out/**" --filter "- /*.mp4" \
             --filter "- /requirements.txt" --filter "- /DELETE_THIS_WHEN_SELLING_firefox_profile/**" \
             --filter "- /firefox_stealth_profile/**" --filter "- /gemini_selenium_profile/**" \
             --filter "- /ChatTTS_Models/**" --transfers 16
           mkdir -p "public/channels/${{ inputs.channel_name }}/$VAULT"
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/$VAULT"  "public/channels/${{ inputs.channel_name }}/$VAULT" --transfers 16 || true
-          rclone mkdir "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" || true
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT"  "public/channels/${{ inputs.channel_name }}/$VAULT" --transfers 16 || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/$VAULT"  "public/channels/${{ inputs.channel_name }}/$VAULT" --transfers 16 || true
+          rclone mkdir "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT"  "public/channels/${{ inputs.channel_name }}/$VAULT" --transfers 16 || true
 
       - name: Start CLIProxyAPI Antigravity Gateway
         env:
@@ -869,7 +872,7 @@ jobs:
           BIN=""
           CFG=""
           if [ ! -f "antigravity_gateway/cli-proxy-api" ]; then
-            rclone copy --tpslimit 10 --retries 3 --contimeout 30s "engine:Colab_AutoVideoCreator/antigravity_gateway" antigravity_gateway || true
+            rclone copy --tpslimit 10 --retries 3 --contimeout 30s "engine:${{ env.DRIVE_BASE_DIR }}/antigravity_gateway" antigravity_gateway || true
           fi
           if [ ! -f "antigravity_gateway/cli-proxy-api" ]; then
             curl -fsSL https://github.com/router-for-me/CLIProxyAPI/releases/download/v8.0.31/CLIProxyAPI_8.0.31_linux_amd64.tar.gz | tar -xz || true
@@ -916,7 +919,7 @@ jobs:
           EXPLAIN_TOTAL_WORKERS: "6"
           YOUTUBE_TOTAL_WORKERS: "13"
           CHANNEL_NAME: ${{ inputs.channel_name }}
-          DRIVE_BASE_DIR: "Colab_AutoVideoCreator"
+          DRIVE_BASE_DIR: "chimp_fi_pipeline"
           VAULT_NAME: ${{ needs.creation_job.outputs.vault_name }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GH_TOKEN: ${{ github.token }}
@@ -948,7 +951,8 @@ jobs:
             -e EXPLAIN_TOTAL_WORKERS="6" \
             -e YOUTUBE_TOTAL_WORKERS="13" \
             -e CHANNEL_NAME="${{ inputs.channel_name }}" \
-            -e DRIVE_BASE_DIR="Colab_AutoVideoCreator" \
+            -e DRIVE_BASE_DIR="${{ env.DRIVE_BASE_DIR }}" \
+            -e SHORTS_MODE="${{ env.SHORTS_MODE }}" \
             -e VAULT_NAME="${{ needs.creation_job.outputs.vault_name }}" \
             -e GITHUB_RUN_ID="${{ github.run_id }}" \
             -e GH_TOKEN="${{ github.token }}" \
@@ -962,7 +966,7 @@ jobs:
 
               echo '[+] Fetching google_image_candidates.json if available...'
               rm -f 'public/channels/${{ inputs.channel_name }}/\$VAULT_NAME/google_image_candidates.json'
-              rclone copy --tpslimit 10 --retries 10 'data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/\$VAULT_NAME' 'public/channels/${{ inputs.channel_name }}/\$VAULT_NAME' --include 'google_image_candidates.json' || true
+              rclone copy --tpslimit 10 --retries 10 'data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/\$VAULT_NAME' 'public/channels/${{ inputs.channel_name }}/\$VAULT_NAME' --include 'google_image_candidates.json' || true
               if [ -f overlay_worker.py ]; then
                 for r in {1..3}; do xvfb-run -a python -u overlay_worker.py && break || { echo 'Crash (Attempt \$r), retrying...'; sleep 5; }; done || true
               else
@@ -988,33 +992,33 @@ jobs:
           
           echo "Batch uploading downloaded assets..."
           rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "public/channels/${{ inputs.channel_name }}/$VAULT/assets" \
-            "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT/assets" \
+            "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT/assets" \
             --transfers 16 || true
             
           if [ -f "$PARTIAL_VID" ]; then
             rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "$PARTIAL_VID" \
-              "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" \
+              "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" \
               --transfers 1 || true
             echo "[+] Uploaded $PARTIAL_VID to Drive."
           fi
 
           if [ -f "public/channels/${{ inputs.channel_name }}/$VAULT/$PARTIAL_VID" ]; then
             rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "public/channels/${{ inputs.channel_name }}/$VAULT/$PARTIAL_VID" \
-              "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" \
+              "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" \
               --transfers 1 || true
             echo "[+] Uploaded public/.../$PARTIAL_VID to Drive."
           fi
           
           if [ -f "$PARTIAL_OVL" ]; then
             rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 5 --contimeout 60s "$PARTIAL_OVL" \
-              "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" \
+              "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" \
               --transfers 1 || true
             echo "[+] Uploaded $PARTIAL_OVL to Drive."
           fi
 
           if [ -f "public/channels/${{ inputs.channel_name }}/$VAULT/$PARTIAL_OVL" ]; then
             rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 5 --contimeout 60s "public/channels/${{ inputs.channel_name }}/$VAULT/$PARTIAL_OVL" \
-              "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" \
+              "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" \
               --transfers 1 || true
             echo "[+] Uploaded public/.../$PARTIAL_OVL to Drive."
           fi
@@ -1022,7 +1026,7 @@ jobs:
           PARTIAL_EX="partial_explanation_${{ matrix.worker }}.json"
           for PEX_FILE in "$PARTIAL_EX" "public/channels/${{ inputs.channel_name }}/$VAULT/$PARTIAL_EX"; do
             if [ -f "$PEX_FILE" ]; then
-              rclone copyto --retries 10 "$PEX_FILE" "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT/$PARTIAL_EX" || true
+              rclone copyto --retries 10 "$PEX_FILE" "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT/$PARTIAL_EX" || true
               echo "[+] Uploaded $PEX_FILE to Drive."
             fi
           done
@@ -1111,11 +1115,11 @@ jobs:
       - name: Download Scripts & Workspace from Drive
         run: |
           VAULT="${{ needs.creation_job.outputs.vault_name }}"
-          rclone copy --tpslimit 10 --retries 5 "engine:Colab_AutoVideoCreator" . --include "ai_upscaler.py" --include "youtube_worker.py" --include "yt_downloader.py" --include "smart_gemini_keyring.py" --include "requirements.txt" --include "youtube_cookies.txt" --include "po_token.txt" --include "motionarray_downloader.py" --include "distributed_lock.py" --include "utils.py" --include "motionarray_cookies.json"
+          rclone copy --tpslimit 10 --retries 5 "engine:${{ env.DRIVE_BASE_DIR }}" . --include "ai_upscaler.py" --include "youtube_worker.py" --include "yt_downloader.py" --include "smart_gemini_keyring.py" --include "requirements.txt" --include "youtube_cookies.txt" --include "po_token.txt" --include "motionarray_downloader.py" --include "distributed_lock.py" --include "utils.py" --include "motionarray_cookies.json"
           
           mkdir -p "public/channels/${{ inputs.channel_name }}/$VAULT/assets"
-          rclone copy --tpslimit 10 --retries 5 "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" --include "master_timeline.json" --include "partial_*.json" || true
-          rclone copy --tpslimit 10 --retries 5 "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" --include "master_timeline.json" --include "partial_*.json" || true
+          rclone copy --tpslimit 10 --retries 5 "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" --include "master_timeline.json" --include "partial_*.json" || true
+          rclone copy --tpslimit 10 --retries 5 "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" --include "master_timeline.json" --include "partial_*.json" || true
 
 
       - name: Run YouTube Download Worker
@@ -1139,23 +1143,23 @@ jobs:
           PARTIAL_YT="partial_youtube_${{ matrix.worker }}.json"
           echo "Batch uploading downloaded YouTube assets..."
           rclone copy --tpslimit 10 --retries 5 "public/channels/${{ inputs.channel_name }}/$VAULT/assets" \
-            "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT/assets" || true
+            "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT/assets" || true
             
           if [ -f "$PARTIAL_YT" ]; then
             rclone copy --tpslimit 10 --retries 5 "$PARTIAL_YT" \
-              "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" || true
+              "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" || true
             echo "[+] Uploaded $PARTIAL_YT to Drive."
           fi
 
           if [ -f "public/channels/${{ inputs.channel_name }}/$VAULT/$PARTIAL_YT" ]; then
             rclone copy --tpslimit 10 --retries 5 "public/channels/${{ inputs.channel_name }}/$VAULT/$PARTIAL_YT" \
-              "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" || true
+              "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" || true
             echo "[+] Uploaded public/.../$PARTIAL_YT to Drive."
           fi
 
           if [ -d "channels/${{ inputs.channel_name }}/to upload/$VAULT" ]; then
             rclone copy --tpslimit 10 --retries 5 "channels/${{ inputs.channel_name }}/to upload/$VAULT" \
-              "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/$VAULT" || true
+              "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/$VAULT" || true
             echo "[+] Uploaded channels/.../$VAULT to Drive."
           fi
 
@@ -1229,23 +1233,23 @@ jobs:
       - name: Nuke Global Assets Residue
         run: |
           echo "[*] Nuking global_used_assets residue from Drive..."
-          rclone purge "data:Colab_AutoVideoCreator/global_used_assets" || true
-          rclone mkdir "data:Colab_AutoVideoCreator/global_used_assets" || true
+          rclone purge "data:${{ env.DRIVE_BASE_DIR }}/global_used_assets" || true
+          rclone mkdir "data:${{ env.DRIVE_BASE_DIR }}/global_used_assets" || true
 
       - name: Download All Scripts, Assets & Workspace from Drive
         run: |
           VAULT="${{ needs.creation_job.outputs.vault_name }}"
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator" . --filter "- /__pycache__/**" --filter "- /.git/**" --filter "- /global_used_assets/**" --filter "- /channels/**" --filter "- /public/channels/**" --filter "- /error_dumps/**" \
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}" . --filter "- /__pycache__/**" --filter "- /.git/**" --filter "- /_archive_reaction/**" --filter "- /global_used_assets/**" --filter "- /channels/**" --filter "- /public/channels/**" --filter "- /error_dumps/**" \
             --filter "- /node_modules/**" --filter "- /out/**" --filter "- /*.mp4" \
             --filter "- /requirements.txt" --filter "- /DELETE_THIS_WHEN_SELLING_firefox_profile/**" \
             --filter "- /firefox_stealth_profile/**" --filter "- /gemini_selenium_profile/**" \
             --filter "- /ChatTTS_Models/**" --transfers 16
           mkdir -p "public/channels/${{ inputs.channel_name }}/$VAULT"
             mkdir -p "channels/${{ inputs.channel_name }}/to upload/$VAULT"
-              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" --transfers 16 || true
-              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/$VAULT" "channels/${{ inputs.channel_name }}/to upload/$VAULT" --transfers 16 || true
-              rclone mkdir "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" || true
-            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" --transfers 16 || true
+              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" --transfers 16 || true
+              rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/$VAULT" "channels/${{ inputs.channel_name }}/to upload/$VAULT" --transfers 16 || true
+              rclone mkdir "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" || true
+            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" "public/channels/${{ inputs.channel_name }}/$VAULT" --transfers 16 || true
 
 
       - name: Merge Partial Timelines
@@ -1253,7 +1257,7 @@ jobs:
         env:
           CHANNEL_NAME: ${{ inputs.channel_name }}
           VAULT_NAME: ${{ needs.creation_job.outputs.vault_name }}
-          DRIVE_BASE_DIR: "Colab_AutoVideoCreator"
+          DRIVE_BASE_DIR: "chimp_fi_pipeline"
           DOWNLOAD_TOTAL_WORKERS: "6"
           YOUTUBE_TOTAL_WORKERS: "13"
           EXPLAIN_TOTAL_WORKERS: "6"
@@ -1272,7 +1276,7 @@ jobs:
           CFG=""
           if [ ! -f "antigravity_gateway/cli-proxy-api" ]; then
             echo "[*] Fetching antigravity_gateway from engine drive..."
-            rclone copy --tpslimit 10 --retries 3 --contimeout 30s "engine:Colab_AutoVideoCreator/antigravity_gateway" antigravity_gateway || true
+            rclone copy --tpslimit 10 --retries 3 --contimeout 30s "engine:${{ env.DRIVE_BASE_DIR }}/antigravity_gateway" antigravity_gateway || true
           fi
 
           if [ ! -f "antigravity_gateway/cli-proxy-api" ]; then
@@ -1352,15 +1356,15 @@ jobs:
         run: |
           if [ -f gemini_cookies.json ] && [ -s gemini_cookies.json ]; then
             echo "[+] Uploading fresh gemini_cookies.json..."
-            rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s gemini_cookies.json "engine:Colab_AutoVideoCreator/gemini_cookies.json" || true
+            rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s gemini_cookies.json "engine:${{ env.DRIVE_BASE_DIR }}/gemini_cookies.json" || true
           else
             echo "[!] gemini_cookies.json missing or empty. Nothing to upload."
           fi
           # MotionArray cookies (always safe to overwrite)
-          rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s motionarray_cookies.json "engine:Colab_AutoVideoCreator/motionarray_cookies.json" || true
+          rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s motionarray_cookies.json "engine:${{ env.DRIVE_BASE_DIR }}/motionarray_cookies.json" || true
           if [ -f google_cookies.json ] && [ -s google_cookies.json ]; then
             echo "[+] Uploading fresh google_cookies.json..."
-            rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s google_cookies.json "engine:Colab_AutoVideoCreator/google_cookies.json" || true
+            rclone copyto --update --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s google_cookies.json "engine:${{ env.DRIVE_BASE_DIR }}/google_cookies.json" || true
           fi
 
       - name: Upload Final Assets to Drive
@@ -1368,13 +1372,13 @@ jobs:
         run: |
           VAULT="${{ needs.creation_job.outputs.vault_name }}"
           rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "public/channels/${{ inputs.channel_name }}/$VAULT" \
-            "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT" \
+            "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT" \
             --transfers 16 || true
           rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "channels/${{ inputs.channel_name }}/to upload/$VAULT" \
-            "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/$VAULT" \
+            "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/$VAULT" \
             --transfers 16 || true
           # Pre-create chunks folder atomically before parallel render_matrix launches
-          rclone mkdir "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT/chunks" || true
+          rclone mkdir "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT/chunks" || true
 
   # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   # PHASE 3: render_matrix â€” unchanged, now depends on brain_finish_job
@@ -1468,10 +1472,10 @@ jobs:
           # Try public/channels workspace first (RESUME path), then to upload (legacy path)
           TIMELINE_FOUND=false
           
-          if rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/$VAULT_NAME/master_timeline.json" . --transfers 4 2>/dev/null && [ -s master_timeline.json ]; then
+          if rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/$VAULT_NAME/master_timeline.json" . --transfers 4 2>/dev/null && [ -s master_timeline.json ]; then
             TIMELINE_FOUND=true
             echo "[+] Timeline found in public/channels workspace."
-          elif rclone cat --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/$VAULT_NAME/master_timeline.json" > master_timeline.json 2>/dev/null && [ -s master_timeline.json ]; then
+          elif rclone cat --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/$VAULT_NAME/master_timeline.json" > master_timeline.json 2>/dev/null && [ -s master_timeline.json ]; then
             TIMELINE_FOUND=true
             echo "[+] Timeline found in to upload workspace."
           fi
@@ -1488,10 +1492,10 @@ jobs:
       - name: Download Asset Chunk from GDrive
         run: |
           mkdir -p public/channels/${{ inputs.channel_name }}/"${{ env.vault_name }}"
-            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}" "public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" || true
-            rclone mkdir "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" || true
-            rclone mkdir "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}/chunks" || true
-            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" "public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" --transfers 16 || true
+            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}" "public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" || true
+            rclone mkdir "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" || true
+            rclone mkdir "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}/chunks" || true
+            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" "public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" --transfers 16 || true
           # Remotion's src/ does: import '../master_timeline.json' — must be at repo root
           cp "public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}/master_timeline.json" master_timeline.json
 
@@ -1582,7 +1586,7 @@ jobs:
         env:
           NODE_OPTIONS: "--max-old-space-size=6144"
         run: |
-          if rclone lsf --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}/chunks/chunk_${{ matrix.chunk }}.mp4" 2>/dev/null | grep -q "chunk_${{ matrix.chunk }}.mp4"; then
+          if rclone lsf --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}/chunks/chunk_${{ matrix.chunk }}.mp4" 2>/dev/null | grep -q "chunk_${{ matrix.chunk }}.mp4"; then
             echo "[+] Chunk ${{ matrix.chunk }} already exists on Drive, skipping render!"
           else
             for _render_try in 1 2 3; do
@@ -1604,7 +1608,7 @@ jobs:
       - name: Upload Chunk to G Drive
         run: |
           if [ -f "chunk_${{ matrix.chunk }}.mp4" ]; then
-            rclone copy chunk_${{ matrix.chunk }}.mp4 "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}/chunks" --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s
+            rclone copy chunk_${{ matrix.chunk }}.mp4 "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}/chunks" --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s
           fi
 
   stitch_and_upload:
@@ -1695,22 +1699,22 @@ jobs:
       - name: Download Audio Assets from GDrive
         run: |
           mkdir -p public/channels/${{ inputs.channel_name }}/"${{ env.vault_name }}"
-            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}" "public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" --include "master_audio.wav" --include "engine_master.wav" --include "voiceover.wav" --include "metadata.json" --include "blog_post.json" --include "thumbnail.png" || true
-            rclone mkdir "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" || true
-            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" "public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" --include "master_audio.wav" --include "engine_master.wav" --include "voiceover.wav" --include "metadata.json" --include "blog_post.json" --include "thumbnail.png" || true
+            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}" "public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" --include "master_audio.wav" --include "engine_master.wav" --include "voiceover.wav" --include "metadata.json" --include "blog_post.json" --include "thumbnail.png" || true
+            rclone mkdir "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" || true
+            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" "public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" --include "master_audio.wav" --include "engine_master.wav" --include "voiceover.wav" --include "metadata.json" --include "blog_post.json" --include "thumbnail.png" || true
       - name: Download all chunks from G Drive
         run: |
           mkdir -p chunks
           # Deduplicate any duplicate chunks folders in Google Drive before copying
-          rclone dedupe --dedupe-mode newest "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" || true
-          rclone dedupe --dedupe-mode newest "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}/chunks" || true
-          rclone copy "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}/chunks" chunks/ --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s
+          rclone dedupe --dedupe-mode newest "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" || true
+          rclone dedupe --dedupe-mode newest "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}/chunks" || true
+          rclone copy "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}/chunks" chunks/ --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s
 
       - name: Concatenate and Mix Audio
         run: |
           echo "Downloading 'to upload' metadata folder..."
           mkdir -p "channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}"
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}" "channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}" || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}" "channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}" || true
           
           > file_list.txt
           for i in $(seq 0 19); do
@@ -1746,7 +1750,7 @@ jobs:
       - name: Sync Final Video to Google Drive
         run: |
           echo "Saving final video to Google Drive 'to upload' folder..."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}/final_video.mp4" "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}"
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}/final_video.mp4" "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload/${{ env.vault_name }}"
           
       - name: Upload Video to YouTube API
         env:
@@ -1754,22 +1758,22 @@ jobs:
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
         run: |
           echo "Syncing all pending upload folders from Google Drive..."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload" "channels/${{ inputs.channel_name }}/to upload"
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload" "channels/${{ inputs.channel_name }}/to upload"
           
           echo "Syncing channel shorts registry..."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/shorts_registry.json" "channels/${{ inputs.channel_name }}/" 2>/dev/null || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/shorts_registry.json" "channels/${{ inputs.channel_name }}/" 2>/dev/null || true
 
           echo "Downloading private uploader script and tokens from Google Drive..."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/youtube_uploader.py" "."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/channel_ebooks.py" "." || true
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/channel_ebooks.json" "." || true
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/shorts_pipeline.py" "."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/smart_gemini_keyring.py" "."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/distribution_engine.py" "."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/pinterest_bot.py" "."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/client_secrets.json" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/youtube_uploader.py" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/channel_ebooks.py" "." || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/channel_ebooks.json" "." || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/shorts_pipeline.py" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/smart_gemini_keyring.py" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/distribution_engine.py" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/pinterest_bot.py" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/client_secrets.json" "."
           mkdir -p tokens
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/tokens" "tokens"
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/tokens" "tokens"
           
           echo "Installing YouTube Uploader dependencies..."
           for _retry in 1 2 3 4 5; do python -m pip install google-api-python-client google-auth-httplib2 google-auth-oauthlib tweepy requests playwright pillow && break || { echo "Command failed, retrying..."; sleep 15; }; done
@@ -1792,20 +1796,20 @@ jobs:
           else
               echo "[!] YouTube Uploader encountered an error (exit code $STATUS)."
               grep -E "(Error|Exception|Traceback|Failed)" /tmp/uploader.log | sed -E "s/'[^']*'/'[PROTECTED]'/g; s/channels\/[^\/]+\/[^\/]+/channels\/[PROTECTED]/g" | tail -n 15 || echo "Details logged privately to Google Drive."
-              rclone copyto /tmp/uploader.log "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/logs/error_uploader_${{ github.run_id }}.log" 2>/dev/null || true
+              rclone copyto /tmp/uploader.log "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/logs/error_uploader_${{ github.run_id }}.log" 2>/dev/null || true
               exit $STATUS
           fi
-          rclone copyto /tmp/uploader.log "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/logs/uploader_${{ github.run_id }}.log" 2>/dev/null || true
+          rclone copyto /tmp/uploader.log "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/logs/uploader_${{ github.run_id }}.log" 2>/dev/null || true
 
           if [ -f "channels/${{ inputs.channel_name }}/shorts_registry.json" ]; then
             echo "Persisting updated shorts registry to Google Drive..."
-            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "channels/${{ inputs.channel_name }}/shorts_registry.json" "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/" || true
+            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "channels/${{ inputs.channel_name }}/shorts_registry.json" "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/" || true
           fi
 
       - name: Clean Up Public Assets Folder
         run: |
           echo "Moving raw rendering assets to Google Drive Trash to save space..."
-          rclone purge "data:Colab_AutoVideoCreator/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" || true
+          rclone purge "data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/${{ env.vault_name }}" || true
 
   upload_only:
     if: inputs.action_type == 'UPLOAD_ONLY'
@@ -1874,22 +1878,22 @@ jobs:
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
         run: |
           echo "Syncing all pending upload folders from Google Drive..."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/to upload" "channels/${{ inputs.channel_name }}/to upload"
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/to upload" "channels/${{ inputs.channel_name }}/to upload"
           
           echo "Syncing channel shorts registry..."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/shorts_registry.json" "channels/${{ inputs.channel_name }}/" 2>/dev/null || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/shorts_registry.json" "channels/${{ inputs.channel_name }}/" 2>/dev/null || true
 
           echo "Downloading private uploader script and tokens from Google Drive..."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/youtube_uploader.py" "."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/channel_ebooks.py" "." || true
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/channel_ebooks.json" "." || true
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/shorts_pipeline.py" "."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/smart_gemini_keyring.py" "."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/distribution_engine.py" "."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/pinterest_bot.py" "."
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/client_secrets.json" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/youtube_uploader.py" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/channel_ebooks.py" "." || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/channel_ebooks.json" "." || true
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/shorts_pipeline.py" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/smart_gemini_keyring.py" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/distribution_engine.py" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/pinterest_bot.py" "."
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/client_secrets.json" "."
           mkdir -p tokens
-          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:Colab_AutoVideoCreator/tokens" "tokens"
+          rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "engine:${{ env.DRIVE_BASE_DIR }}/tokens" "tokens"
           
           echo "Installing YouTube Uploader dependencies..."
           for _retry in 1 2 3 4 5; do python -m pip install google-api-python-client google-auth-httplib2 google-auth-oauthlib tweepy requests playwright pillow && break || { echo "Command failed, retrying..."; sleep 15; }; done
@@ -1912,14 +1916,14 @@ jobs:
           else
               echo "[!] YouTube Uploader encountered an error (exit code $STATUS)."
               grep -E "(Error|Exception|Traceback|Failed)" /tmp/uploader.log | sed -E "s/'[^']*'/'[PROTECTED]'/g; s/channels\/[^\/]+\/[^\/]+/channels\/[PROTECTED]/g" | tail -n 15 || echo "Details logged privately to Google Drive."
-              rclone copyto /tmp/uploader.log "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/logs/error_uploader_${{ github.run_id }}.log" 2>/dev/null || true
+              rclone copyto /tmp/uploader.log "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/logs/error_uploader_${{ github.run_id }}.log" 2>/dev/null || true
               exit $STATUS
           fi
-          rclone copyto /tmp/uploader.log "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/logs/uploader_${{ github.run_id }}.log" 2>/dev/null || true
+          rclone copyto /tmp/uploader.log "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/logs/uploader_${{ github.run_id }}.log" 2>/dev/null || true
 
           if [ -f "channels/${{ inputs.channel_name }}/shorts_registry.json" ]; then
             echo "Persisting updated shorts registry to Google Drive..."
-            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "channels/${{ inputs.channel_name }}/shorts_registry.json" "data:Colab_AutoVideoCreator/channels/${{ inputs.channel_name }}/" || true
+            rclone copy --tpslimit 10 --tpslimit-burst 10 --retries 15 --retries-sleep 30s --contimeout 60s "channels/${{ inputs.channel_name }}/shorts_registry.json" "data:${{ env.DRIVE_BASE_DIR }}/channels/${{ inputs.channel_name }}/" || true
           fi
 
 

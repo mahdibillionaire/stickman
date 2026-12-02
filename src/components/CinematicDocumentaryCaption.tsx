@@ -16,12 +16,13 @@ export type WordTiming = {
 
 export const CinematicDocumentaryCaption: React.FC<{ script: WordTiming[] }> = ({ script }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
+  const isPortrait = height > width;
 
   return (
     <div style={{
       position: "absolute",
-      bottom: "12%",
+      bottom: isPortrait ? "24%" : "12%",
       width: "100%",
       display: "flex",
       justifyContent: "center",
@@ -29,10 +30,10 @@ export const CinematicDocumentaryCaption: React.FC<{ script: WordTiming[] }> = (
     }}>
       <div style={{
         display: "flex",
-        gap: "24px 14px",
-        flexWrap: "nowrap",
-          whiteSpace: "nowrap",
-        maxWidth: "75%",
+        gap: isPortrait ? "10px 12px" : "24px 14px",
+        flexWrap: isPortrait ? "wrap" : "nowrap",
+        whiteSpace: isPortrait ? "normal" : "nowrap",
+        maxWidth: isPortrait ? "88%" : "75%",
         justifyContent: "center",
         alignItems: "center"
       }}>

@@ -142,7 +142,7 @@ const getTreatmentCSS = (treatment: string) => {
 
 const DynamicElement = ({ src, duration, motion, continuousMotion, delay, treatment, depth, transformOrigin, composition, role, focus }: any) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
   
   const isEntering = frame >= delay;
   const activeFrame = isEntering ? frame - delay : 0;
@@ -150,10 +150,10 @@ const DynamicElement = ({ src, duration, motion, continuousMotion, delay, treatm
   const springProgress = spring({ frame: activeFrame, fps, config: { damping: 14, stiffness: 80, mass: 1.5 } });
 
   let enterX = 0, enterY = 0, enterScale = 1;
-  if (motion?.enter === 'left') enterX = interpolate(springProgress, [0, 1], [-2560, 0]);
-  if (motion?.enter === 'right') enterX = interpolate(springProgress, [0, 1], [2560, 0]);
-  if (motion?.enter === 'bottom') enterY = interpolate(springProgress, [0, 1], [1333, 0]);
-  if (motion?.enter === 'top') enterY = interpolate(springProgress, [0, 1], [-1333, 0]);
+  if (motion?.enter === 'left') enterX = interpolate(springProgress, [0, 1], [-compW, 0]);
+  if (motion?.enter === 'right') enterX = interpolate(springProgress, [0, 1], [compW, 0]);
+  if (motion?.enter === 'bottom') enterY = interpolate(springProgress, [0, 1], [compH, 0]);
+  if (motion?.enter === 'top') enterY = interpolate(springProgress, [0, 1], [-compH, 0]);
   if (motion?.enter === 'pop' || (!motion?.enter)) enterScale = interpolate(springProgress, [0, 1], [0, 1]);
 
   let driftX = continuousMotion?.type === 'drift_left' ? -activeFrame * (continuousMotion?.speed === 'slow' ? 0.5 : 2) : 0;
@@ -215,6 +215,8 @@ const DynamicElement = ({ src, duration, motion, continuousMotion, delay, treatm
 const CinematicOverlay = ({ src, durationInFrames }: { src: string, durationInFrames: number }) => {
     if (!src) return null;
     const frame = useCurrentFrame();
+    const { width: compW, height: compH } = useVideoConfig();
+    const isPortraitOverlay = compH > compW;
     const safeDuration = Math.max(15, Number(durationInFrames) || 90);
     const triggerFrame = 2;
     const dt = frame - triggerFrame;
@@ -243,7 +245,7 @@ const CinematicOverlay = ({ src, durationInFrames }: { src: string, durationInFr
                     boxSizing: 'border-box',
                 }}
             >
-                <div style={{ width: 'min(60vw, 1320px)', height: 'min(68vh, 840px)' }}>
+                <div style={{ width: isPortraitOverlay ? 'min(88vw, 940px)' : 'min(60vw, 1320px)', height: isPortraitOverlay ? 'min(48vh, 860px)' : 'min(68vh, 840px)' }}>
                     <LiquidGlassShowcaseCard
                         src={staticFile(src)}
                         triggerFrame={triggerFrame}
@@ -528,9 +530,15 @@ const RemotionRoot = () => {
     : 0;
   const totalDurationMs = Math.max(metaDurationMs, lastSceneEndMs, 10000);
   const totalFrames = Math.max(1, Math.round((totalDurationMs / 1000) * 30)) + 60;
+  const _isShortComp = Boolean(
+    (masterJson as any)?.meta?.is_short ||
+    (masterJson as any)?.meta?.height === 1920 ||
+    (masterJson as any)?.meta?.aspect_ratio === '9:16' ||
+    String((masterJson as any)?.channel || '').toLowerCase().includes('chimp')
+  );
   return (
     <>
-      <Composition id="AutomatedDocumentary" component={AutomatedDocumentary} durationInFrames={totalFrames} fps={30} width={2560} height={1333} />
+      <Composition id="AutomatedDocumentary" component={AutomatedDocumentary} durationInFrames={totalFrames} fps={30} width={_isShortComp ? 1080 : 2560} height={_isShortComp ? 1920 : 1333} />
       <Composition
         id="ShortsGlassOutro"
         component={ShortsGlassOutro}

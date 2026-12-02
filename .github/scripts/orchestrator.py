@@ -19,11 +19,11 @@ action_type = os.environ.get("ACTION_TYPE")
 channel_name = os.environ.get("CHANNEL_NAME")
 if channel_name:
     channel_name = channel_name.strip().strip("'\"")
-drive_base_dir = os.environ.get("DRIVE_BASE_DIR", "Colab_AutoVideoCreator")
+drive_base_dir = os.environ.get("DRIVE_BASE_DIR", "chimp_fi_pipeline")
 if drive_base_dir:
     drive_base_dir = drive_base_dir.strip().strip("'\"")
 else:
-    drive_base_dir = "Colab_AutoVideoCreator"
+    drive_base_dir = "chimp_fi_pipeline"
 topic = os.environ.get("TOPIC")
 is_ci = os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("DEBUG_ORCHESTRATOR", "false").lower() != "true"
 
@@ -118,7 +118,7 @@ if skip_prep:
 
 rclone_cmd = [
     "rclone", "copy", f"engine:{drive_base_dir}", ".",
-    "--exclude", "topics.txt", "--exclude", "*.bak",
+    "--exclude", "topics.txt", "--exclude", "*.bak", "--exclude", "_archive_reaction/**",
     "--exclude", "node_modules/**", "--exclude", "out/**", "--exclude", "src/**", "--exclude", "*.mp4", "--exclude", "requirements.txt",
     "--exclude", "DELETE_THIS_WHEN_SELLING_firefox_profile/**", "--exclude", "firefox_stealth_profile/**", "--exclude", "gemini_selenium_profile/**", "--exclude", "ChatTTS_Models/**",
     "--exclude", "channels/**", "--exclude", "public/channels/**", "--exclude", "error_dumps/**",

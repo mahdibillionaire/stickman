@@ -70,8 +70,9 @@ interface Props { script: WordTiming[]; chunkIndex?: number; }
 
 export const PremiumRightSpatial: React.FC<Props> = ({ script, chunkIndex = 0 }) => {
   const frame = useCurrentFrame();
-  const { fps, width } = useVideoConfig();
-  const scaleFactor = (width || 2560) / 2560;
+  const { fps, width, height } = useVideoConfig();
+  const isPortrait = height > width;
+  const scaleFactor = isPortrait ? 0.72 : (width || 2560) / 2560;
 
   const lines = useMemo(() => groupWordsIntoLines(script || []), [script]);
   if (!lines.length) return null;
@@ -102,7 +103,7 @@ export const PremiumRightSpatial: React.FC<Props> = ({ script, chunkIndex = 0 })
         top: "50%",
         transform: `translateY(-50%) perspective(1000px) rotateY(-10deg) scale(${driftScale}) translateX(${driftX}px)`,
         transformOrigin: "right center",
-        width: "45%",
+        width: isPortrait ? "86%" : "45%",
         maxWidth: "45%",
         boxSizing: "border-box",
         display: "flex",

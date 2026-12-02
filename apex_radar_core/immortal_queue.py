@@ -56,7 +56,8 @@ CHANNEL_NICHE_MAP = {
     "Deep Signal": "Esoteric symbolism, sacred geometry, ancient high technology, calendar and frequency anomalies, suppressed archaeological discoveries, hermetic wisdom, and hidden reality constructs",
     "GTA 6": "Rockstar Games engine architecture, open-world physics simulation, graphical rendering pipelines, game development economics",
     "Home-Fi": "Smart home automation architectures, Zigbee vs Matter protocols, local-first IoT privacy, home audio room acoustics",
-    "Self improvement": "Cognitive psychology, behavioral habit loops, dopamine regulation, executive function optimization, neurochemistry of focus"
+    "Self improvement": "Cognitive psychology, behavioral habit loops, dopamine regulation, executive function optimization, neurochemistry of focus",
+    "Chimp-Fi": "Mind-bending everyday engineering secrets, extreme physics and pressure phenomena, hidden military and industrial design mysteries, and impossible-to-ignore real-world anomalies for Western adult viewers"
 }
 
 CHANNEL_EXPANDED_BRANDS_MAP = {
@@ -188,11 +189,12 @@ def fetch_live_channel_audit(channel_name, channel_dir):
     channel_stats = {"title": channel_name, "subs": 0, "total_views": 0, "video_count": 0}
 
     # 1. Sync channel_niche.txt from Drive if missing locally
+    _drive_base = (os.environ.get("DRIVE_BASE_DIR") or "chimp_fi_pipeline").strip()
     niche_file = os.path.join(channel_dir, "channel_niche.txt")
     if not os.path.exists(niche_file):
         try:
             subprocess.run(
-                ["rclone", "copyto", f"data:Colab_AutoVideoCreator/channels/{channel_name}/channel_niche.txt", niche_file],
+                ["rclone", "copyto", f"data:{_drive_base}/channels/{channel_name}/channel_niche.txt", niche_file],
                 check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20
             )
         except Exception:
@@ -326,7 +328,7 @@ def fetch_live_channel_audit(channel_name, channel_dir):
                 pass
         try:
             res = subprocess.run(
-                ["rclone", "lsf", f"data:Colab_AutoVideoCreator/channels/{channel_name}/{sub}"],
+                ["rclone", "lsf", f"data:{_drive_base}/channels/{channel_name}/{sub}"],
                 capture_output=True, text=True, timeout=15
             )
             if res.returncode == 0 and res.stdout:
@@ -782,6 +784,7 @@ def ensure_antigravity_gateway_running():
     candidates = [
         os.path.join(ENGINE_DIR, "antigravity_gateway"),
         os.path.join(os.getcwd(), "antigravity_gateway"),
+        r"G:\My Drive\chimp_fi_pipeline\antigravity_gateway",
         r"G:\My Drive\Colab_AutoVideoCreator\antigravity_gateway"
     ]
     gw_dir = next((c for c in candidates if os.path.exists(c)), None)
@@ -1211,8 +1214,9 @@ def run_radar(channel_dir=None, channel_name=None, min_queue_count=1, max_banger
                 pass
 
         try:
+            _drive_base = (os.environ.get("DRIVE_BASE_DIR") or "chimp_fi_pipeline").strip()
             subprocess.run(
-                ["rclone", "copyto", queue_path, f"data:Colab_AutoVideoCreator/channels/{channel_name}/topics.txt", "--retries", "3", "--contimeout", "30s"],
+                ["rclone", "copyto", queue_path, f"data:{_drive_base}/channels/{channel_name}/topics.txt", "--retries", "3", "--contimeout", "30s"],
                 check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30
             )
         except Exception:
@@ -1255,8 +1259,9 @@ def auto_refill_and_pop_topic(channel_name, local_topics_path="topics.txt"):
             f.write(remaining_content)
 
     try:
+        _drive_base = (os.environ.get("DRIVE_BASE_DIR") or "chimp_fi_pipeline").strip()
         subprocess.run(
-            ["rclone", "copyto", local_topics_path, f"data:Colab_AutoVideoCreator/channels/{channel_name}/topics.txt", "--retries", "3", "--contimeout", "30s"],
+            ["rclone", "copyto", local_topics_path, f"data:{_drive_base}/channels/{channel_name}/topics.txt", "--retries", "3", "--contimeout", "30s"],
             check=False, timeout=30
         )
         print(f"  [+] Synced {len(remaining_topics)} new backup topics to Google Drive topics.txt!", flush=True)

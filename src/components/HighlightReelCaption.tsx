@@ -21,12 +21,13 @@ export type HighlightWordTiming = {
 
 export const HighlightReelCaption: React.FC<{ script: HighlightWordTiming[] }> = ({ script }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
+  const isPortrait = height > width;
 
   return (
     <div style={{
       position: "absolute",
-      bottom: "15%",
+      bottom: isPortrait ? "25%" : "15%",
       width: "100%",
       display: "flex",
       justifyContent: "center",
@@ -40,12 +41,12 @@ export const HighlightReelCaption: React.FC<{ script: HighlightWordTiming[] }> =
         border: "1px solid rgba(255, 255, 255, 0.05)",
         boxShadow: "0 20px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05)",
         borderRadius: "24px",
-        padding: "24px 40px",
+        padding: isPortrait ? "18px 28px" : "24px 40px",
         display: "flex",
-        gap: "24px 16px",
-        flexWrap: "nowrap",
-          whiteSpace: "nowrap",
-        maxWidth: "80%",
+        gap: isPortrait ? "10px 14px" : "24px 16px",
+        flexWrap: isPortrait ? "wrap" : "nowrap",
+        whiteSpace: isPortrait ? "normal" : "nowrap",
+        maxWidth: isPortrait ? "88%" : "80%",
         justifyContent: "center",
         alignItems: "center",
         transition: "all 0.3s ease"

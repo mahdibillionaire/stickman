@@ -16,12 +16,13 @@ export type WordTiming = {
 
 export const LiquidMirrorCaption: React.FC<{ script: WordTiming[] }> = ({ script }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
+  const isPortrait = height > width;
 
   return (
     <div style={{
       position: "absolute",
-      bottom: "12%",
+      bottom: isPortrait ? "24%" : "12%",
       width: "100%",
       display: "flex",
       justifyContent: "center",
@@ -33,13 +34,13 @@ export const LiquidMirrorCaption: React.FC<{ script: WordTiming[] }> = ({ script
         WebkitBackdropFilter: "blur(48px) saturate(250%) brightness(110%)",
         border: "1px solid rgba(255, 255, 255, 0.2)",
         boxShadow: "0 40px 80px rgba(0,0,0,0.5), inset 0 2px 4px rgba(255, 255, 255, 0.6), inset 0 -2px 10px rgba(0, 0, 0, 0.2), inset 0 10px 20px rgba(255, 255, 255, 0.05)",
-        borderRadius: "100px",
-        padding: "20px 48px",
+        borderRadius: isPortrait ? "36px" : "100px",
+        padding: isPortrait ? "16px 30px" : "20px 48px",
         display: "flex",
-        gap: "24px 18px",
-        flexWrap: "nowrap",
-          whiteSpace: "nowrap",
-        maxWidth: "85%",
+        gap: isPortrait ? "10px 14px" : "24px 18px",
+        flexWrap: isPortrait ? "wrap" : "nowrap",
+        whiteSpace: isPortrait ? "normal" : "nowrap",
+        maxWidth: isPortrait ? "88%" : "85%",
         justifyContent: "center",
         alignItems: "center",
         position: "relative",

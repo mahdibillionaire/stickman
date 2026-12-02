@@ -194,7 +194,8 @@ export const DualClipBackground: React.FC<{
 
 export const MapScene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   
   const mapPath = mediaPaths[0] ? staticFile(mediaPaths[0]) : '';
@@ -359,7 +360,8 @@ const seededRandom = (seed: number) => {
 
 export const FullscreenScene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   const src = mediaPaths[0] ? staticFile(mediaPaths[0]) : '';
   const isVideo = src.endsWith('.mp4');
@@ -472,7 +474,8 @@ export const FullscreenScene: React.FC<{ scene: any, duration: number, isEven: b
 
 export const HeroPNGScene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   
   const bgPath = mediaPaths[0] ? staticFile(mediaPaths[0]) : '';
@@ -665,7 +668,8 @@ export const HeroPNGScene: React.FC<{ scene: any, duration: number, isEven: bool
 
 export const HeroCompositionScene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   
   const bgPath = mediaPaths[0] ? staticFile(mediaPaths[0]) : '';
@@ -916,7 +920,8 @@ export const HeroCompositionScene: React.FC<{ scene: any, duration: number, isEv
 
 export const TripleCompositionScene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   
   const bgPath = mediaPaths[0] ? staticFile(mediaPaths[0]) : '';
@@ -1123,7 +1128,8 @@ export const TripleCompositionScene: React.FC<{ scene: any, duration: number, is
 
 export const DocumentaryBoardScene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   
   const bgPath = mediaPaths[0] ? staticFile(mediaPaths[0]) : '';
@@ -1337,7 +1343,8 @@ export const DocumentaryBoardScene: React.FC<{ scene: any, duration: number, isE
 
 export const TextTitleScene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   const textTitle = scene.text || (scene.words ? scene.words.map((w: any) => w.word).join(' ') : "MAIN TITLE");
   
@@ -1434,7 +1441,8 @@ export const TextTitleScene: React.FC<{ scene: any, duration: number, isEven: bo
 
 export const SplitScreenScene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   
   const vid1 = mediaPaths[0] ? staticFile(mediaPaths[0]) : '';
@@ -1636,7 +1644,8 @@ export const SplitScreenScene: React.FC<{ scene: any, duration: number, isEven: 
 
 export const DynamicMosaicScene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   
   const seed = scene.scene_index || 0;
@@ -1822,7 +1831,8 @@ export const DynamicMosaicScene: React.FC<{ scene: any, duration: number, isEven
 
 export const ParallaxCollageScene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   
   const seed = scene.scene_index || 0;
@@ -1977,7 +1987,8 @@ export const ParallaxCollageScene: React.FC<{ scene: any, duration: number, isEv
 
 export const Style10Scene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   
   const seed = scene.scene_index || 0;
@@ -2168,7 +2179,8 @@ export const Style10Scene: React.FC<{ scene: any, duration: number, isEven: bool
 
 export const Style11Scene: React.FC<{ scene: any, duration: number, isEven: boolean }> = ({ scene, duration, isEven }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const mediaPaths = scene.media_paths || (scene.media_path ? [scene.media_path] : []);
   
   const seed = scene.scene_index || 0;
@@ -2620,7 +2632,8 @@ export const YouTubeEvidenceScene = ({
   variantOverride?: number;
 }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width: compW, height: compH } = useVideoConfig();
+  const isPortrait = compH > compW;
   const safeDuration = Math.max(1, duration || 30);
   const accentColor = scene.chapter_payload?.accentColor || scene.visual?.accentColor || '#D4AF37';
   const spec =
@@ -2746,10 +2759,10 @@ export const YouTubeEvidenceScene = ({
       <div
         style={{
           position: 'absolute',
-          top: spec.top,
-          left: spec.left,
-          width: spec.width,
-          height: spec.height,
+          top: isPortrait ? '13%' : spec.top,
+          left: isPortrait ? '7%' : spec.left,
+          width: isPortrait ? '86%' : spec.width,
+          height: isPortrait ? '54%' : spec.height,
           borderRadius: `${spec.radius}px`,
           overflow: 'hidden',
           border: spec.border,
