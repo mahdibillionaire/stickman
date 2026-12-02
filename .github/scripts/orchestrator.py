@@ -260,6 +260,17 @@ if os.path.exists(manifest_path):
 else:
     print(f"[!] generated_vault.txt not found — falling back to TOPIC input: '{topic}'")
 
+# 5b. Fail closed before Drive sync / tts_matrix if script.txt was not generated
+expected_script_path = f"public/channels/{channel_name}/{vault_name}/script.txt"
+fallback_meta_script = f"channels/{channel_name}/to upload/{vault_name}/script.txt"
+if (not os.path.exists(expected_script_path) or os.path.getsize(expected_script_path) < 40) and os.path.exists(fallback_meta_script) and os.path.getsize(fallback_meta_script) >= 40:
+    import shutil
+    os.makedirs(os.path.dirname(expected_script_path), exist_ok=True)
+    shutil.copy2(fallback_meta_script, expected_script_path)
+if not os.path.exists(expected_script_path) or os.path.getsize(expected_script_path) < 40:
+    print(f"[!] FATAL: script.txt missing or too small at '{expected_script_path}' after pipeline run. Failing creation_job before tts_matrix.")
+    sys.exit(1)
+
 # 6. Immediately upload ALL generated files to Drive (don't wait for brain_job)
 print(f"[+] Instant Drive Sync: Uploading '{vault_name}' assets to Google Drive NOW...")
 try:
