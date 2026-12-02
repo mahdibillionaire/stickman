@@ -254,9 +254,6 @@ jobs:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           NVIDIA_API_KEY_2: ${{ secrets.NVIDIA_API_KEY_2 }}
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
-          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         shell: bash
         run: |
           echo "[*] Launching Autonomous Video Creation Engine (Live Sanitized Progress)..."
@@ -274,7 +271,7 @@ jobs:
                 -e "s/-> .*//g" \
                 -e "s/\| Overused:.*//g" \
                 -e "s/(Caught [0-9]+ mechanical sentence violations|Flagged [0-9]+ sentences for unsourced claims\/hedges).*/\1.../g" \
-                -e "/=== CLOUD ORCHESTRATOR|^Action:|^Downloading core scripts|^Installing Python dependencies|Successfully popped topic|Immortal Queue Engine|QUARANTINE ENGINE|Antigravity Title Engine|LOCKED IN NEW WINNING TOPIC|^Executing Video Creation Pipeline|\[SHORTS_ONE_SHOT|\[Kaggle|\[!\] Pipeline|TypeError|KeyError|Traceback|\[PHASE |\[TRI-PASS |\[Search Grounding\]|Pass [0-9]+ Success|Aggregated [0-9]+ unique|\[LEGIT SOURCES LOCKED\]|Intercepting '|Returned valid JSON for '|Generated elite text for '|Successfully handled '|Claim Ledger saved|Channel Runtime Calibrated|Generating Blueprint JSON|Blueprint confirmed|Running Elite Niche Voice|Niche-Adaptive Hook Engine|Topic Contract Locked|Generating Chapter [0-9]+|came in short|expanded from|Phase 2c Complete|Showrunner \+ Ledger \+ Qwen3-TTS Polish on Section|Unified Showrunner \+ Qwen3-TTS Pass complete|Script passed local TTS|\[Rhythm & Lexical|\[FINAL MECHANICAL NUMBER|Mechanical Regex Number|Multi-Batch Cross-Model Claim Audit|\[SURGICAL REWRITER\]|\[FINAL GATE COMPLETE\]|\[Mechanical Fact & Number Gate\]|\[Cross-Model Claim Gate\]|Final Mechanically Verified Script Locked|metadata\.json updated with 5-Pillar|Waiting for ChatGPT|ChatGPT interface ready|Reference image injected|Polling for Thumbnail|SUCCESS: Both thumbnails|\[CLOUD MODE\]|Uploaded public workspace|Uploaded vault metadata/p"
+                -e "/=== CLOUD ORCHESTRATOR|^Action:|^Downloading core scripts|^Installing Python dependencies|Successfully popped topic|Immortal Queue Engine|QUARANTINE ENGINE|Antigravity Title Engine|LOCKED IN NEW WINNING TOPIC|^Executing Video Creation Pipeline|\[SHORTS_ONE_SHOT|\[Kaggle|Kaggle credentials|Kaggle Proxy|\[Antigravity|\[Tier |\[NVIDIA|\[!\] Pipeline|TypeError|KeyError|Traceback|\[PHASE |\[TRI-PASS |\[Search Grounding\]|Pass [0-9]+ Success|Aggregated [0-9]+ unique|\[LEGIT SOURCES LOCKED\]|Intercepting '|Returned valid JSON for '|Generated elite text for '|Successfully handled '|Claim Ledger saved|Channel Runtime Calibrated|Generating Blueprint JSON|Blueprint confirmed|Running Elite Niche Voice|Niche-Adaptive Hook Engine|Topic Contract Locked|Generating Chapter [0-9]+|came in short|expanded from|Phase 2c Complete|Showrunner \+ Ledger \+ Qwen3-TTS Polish on Section|Unified Showrunner \+ Qwen3-TTS Pass complete|Script passed local TTS|\[Rhythm & Lexical|\[FINAL MECHANICAL NUMBER|Mechanical Regex Number|Multi-Batch Cross-Model Claim Audit|\[SURGICAL REWRITER\]|\[FINAL GATE COMPLETE\]|\[Mechanical Fact & Number Gate\]|\[Cross-Model Claim Gate\]|Final Mechanically Verified Script Locked|metadata\.json updated with 5-Pillar|Waiting for ChatGPT|ChatGPT interface ready|Reference image injected|Polling for Thumbnail|SUCCESS: Both thumbnails|\[CLOUD MODE\]|Uploaded public workspace|Uploaded vault metadata/p"
           STATUS=$(cat /tmp/orch_status 2>/dev/null || echo 1)
           if [ "$STATUS" -eq 0 ]; then
               echo "[+] Video Creation Pipeline completed successfully."
@@ -756,9 +753,6 @@ jobs:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           NVIDIA_API_KEY_2: ${{ secrets.NVIDIA_API_KEY_2 }}
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
-          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           if [ -z "$VAULT_NAME" ]; then
             LATEST_DIR=$(ls -td "public/channels/${{ inputs.channel_name }}"/*/ 2>/dev/null | head -n 1)
@@ -932,9 +926,6 @@ jobs:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           NVIDIA_API_KEY_2: ${{ secrets.NVIDIA_API_KEY_2 }}
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
-          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           RUNNER_IMG="ghcr.io/mahdibillionaire/videocreator-runner:v1.0"
