@@ -715,7 +715,8 @@ def shuffle_antigravity_deck(auth_dir=None):
 
         pro_hashes = {
             "0079b9e29b2b9f21770f13dbf3197be234dfb097aac0d211aa62209001e2da36",
-            "1b0f6d26e9e783e73f3604bb989bcbbbad0d8edc493a1fd14267e64593126853"
+            "1b0f6d26e9e783e73f3604bb989bcbbbad0d8edc493a1fd14267e64593126853",
+            "98c66a3fccc7a95dfdb533f1b1da0afbf5d5e933a584bd0975fe3e3e02857cfe",
         }
 
         unique_by_name = {}
@@ -764,7 +765,7 @@ def shuffle_antigravity_deck(auth_dir=None):
             if os.path.exists(src_path):
                 os.rename(src_path, dst_path)
 
-        print(f"  [+] [Antigravity Deck] Option C Poker Shuffle Complete (2 Pro + {len(free_files)} Shuffled Free Accounts).", flush=True)
+        print(f"  [+] [Antigravity Deck] Option C Poker Shuffle Complete ({len(pro_files)} Pro + {len(free_files)} Shuffled Free Accounts).", flush=True)
     except Exception as e:
         print(f"  [~] [Antigravity Deck] Shuffle notice: {e}", flush=True)
 
