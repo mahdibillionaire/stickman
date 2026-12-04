@@ -383,7 +383,7 @@ const TransitionSceneB = ({ scene, index, offsetFrames = 15 }: any) => {
 };
 
 const AutomatedDocumentary = () => {
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
   const msToFrames = (ms: number) => Math.round((ms / 1000) * fps);
 
   // Determine global frame positioning for absolute sequences
@@ -396,12 +396,14 @@ const AutomatedDocumentary = () => {
       const startFrame = Math.max(0, msToFrames(startMs));
       const audioDurFrames = Math.max(1, msToFrames(audioDurMs));
       
-      // Look ahead to the next scene to prevent 1-frame rounding gaps
+      // Look ahead to the next scene to prevent 1-frame rounding gaps, and hold final scene through trailing tail frames (0 black frames)
       let visualDurFrames = audioDurFrames;
       if (i < masterJson.timeline.length - 1) {
           const nextStartMs = masterJson.timeline[i+1].timing?.start_ms || ((i+1) * 3000);
           const nextStartFrame = Math.max(0, msToFrames(nextStartMs));
           visualDurFrames = Math.max(1, nextStartFrame - startFrame);
+      } else if (durationInFrames > startFrame) {
+          visualDurFrames = Math.max(audioDurFrames, durationInFrames - startFrame);
       }
       
       // Cut Director Variables

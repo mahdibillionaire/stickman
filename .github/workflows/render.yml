@@ -965,8 +965,8 @@ jobs:
               for r in {1..3}; do xvfb-run -a python -u download_worker.py && break || { echo 'Crash (Attempt \$r), retrying...'; sleep 5; }; done || true
 
               echo '[+] Fetching google_image_candidates.json if available...'
-              rm -f 'public/channels/${{ inputs.channel_name }}/\$VAULT_NAME/google_image_candidates.json'
-              rclone copy --tpslimit 10 --retries 10 'data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/\$VAULT_NAME' 'public/channels/${{ inputs.channel_name }}/\$VAULT_NAME' --include 'google_image_candidates.json' || true
+              rm -f \"public/channels/${{ inputs.channel_name }}/\$VAULT_NAME/google_image_candidates.json\"
+              rclone copy --tpslimit 10 --retries 10 \"data:${{ env.DRIVE_BASE_DIR }}/public/channels/${{ inputs.channel_name }}/\$VAULT_NAME\" \"public/channels/${{ inputs.channel_name }}/\$VAULT_NAME\" --include 'google_image_candidates.json' || true
               if [ -f overlay_worker.py ]; then
                 for r in {1..3}; do xvfb-run -a python -u overlay_worker.py && break || { echo 'Crash (Attempt \$r), retrying...'; sleep 5; }; done || true
               else
