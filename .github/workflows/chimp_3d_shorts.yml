@@ -1,0 +1,172 @@
+name: "Chimp-Fi Continuous 3D Shorts Factory"
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel_name:
+        description: 'Target Channel'
+        required: true
+        default: 'Chimp-Fi'
+        type: choice
+        options:
+          - Chimp-Fi
+          - Midi-Fi
+          - Chrono-Fi
+      topic:
+        description: 'Optional Manual Topic (leave blank for Auto-Topic Radar)'
+        required: false
+        default: ''
+        type: string
+      upload_to_youtube:
+        description: 'Upload & schedule finished Short to YouTube'
+        required: false
+        default: false
+        type: boolean
+      skip_vision:
+        description: 'Skip Vision Critic QA for faster test runs'
+        required: false
+        default: false
+        type: boolean
+  # Uncomment below once your first dry-run Short looks killer (runs daily at 14:00 UTC)
+  # schedule:
+  #   - cron: '0 14 * * *'
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  DRIVE_BASE_DIR: 'chimp_fi_pipeline'
+
+jobs:
+  build_3d_short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container:
+      image: ghcr.io/mahdibillionaire/videocreator-runner:v1.0
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure Git Safe Directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Configure rclone Silently
+        env:
+          ENGINE_TOKEN_RAW: ${{ secrets.G_DRIVE_TOKEN }}
+          DATA_TOKEN_RAW: ${{ secrets.G_DRIVE_TOKEN }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+        run: |
+          mkdir -p ~/.config/rclone
+          E_ACCESS=$(echo "$ENGINE_TOKEN_RAW" | jq -r '.token // .access_token')
+          E_REFRESH=$(echo "$ENGINE_TOKEN_RAW" | jq -r '.refresh_token')
+          E_EXPIRY=$(echo "$ENGINE_TOKEN_RAW" | jq -r '.expiry')
+          ENGINE_TOKEN="{\"access_token\":\"$E_ACCESS\",\"token_type\":\"Bearer\",\"refresh_token\":\"$E_REFRESH\",\"expiry\":\"$E_EXPIRY\"}"
+
+          cat << EOF > ~/.config/rclone/rclone.conf
+          [engine]
+          type = drive
+          client_id = $CLIENT_ID
+          client_secret = $CLIENT_SECRET
+          scope = drive
+          token = $ENGINE_TOKEN
+
+          [data]
+          type = drive
+          client_id = $CLIENT_ID
+          client_secret = $CLIENT_SECRET
+          scope = drive
+          token = $ENGINE_TOKEN
+          EOF
+          echo "[+] rclone configured."
+
+      - name: Pull Core Engine, 3D Assets, Voice & Tokens from Drive
+        run: |
+          CHANNEL="${{ inputs.channel_name || 'Chimp-Fi' }}"
+          mkdir -p tokens "channels/$CHANNEL/voice" "channels/$CHANNEL/to upload"
+
+          echo "[*] Pulling core Python + 3D JS modules from engine:${{ env.DRIVE_BASE_DIR }}..."
+          rclone copy --tpslimit 10 --retries 5 "engine:${{ env.DRIVE_BASE_DIR }}" . \
+            --include "shorts_3d_*.py" \
+            --include "shorts_3d_kit.js" \
+            --include "studio_3d.js" \
+            --include "three.min.js" \
+            --include "pronunciations.json" \
+            --include "local_voice_engine.py" \
+            --include "smart_antigravity_ring.py" \
+            --include "smart_gemini_keyring.py" \
+            --include "epidemic_sound_downloader.py" \
+            --include "epidemic_cookies.json" \
+            --include "music_blacklist.json" \
+            --include "youtube_uploader.py" \
+            --include "distribution_engine.py" \
+            --include "client_secrets*.json" \
+            --include ".env" -v || true
+
+          echo "[*] Pulling channel voice, topic history & YouTube OAuth tokens..."
+          rclone copy --tpslimit 10 --retries 5 "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/voice" "channels/$CHANNEL/voice" || true
+          rclone copy --tpslimit 10 --retries 5 "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/used_shorts_topics.json" "channels/$CHANNEL/" || true
+          rclone copy --tpslimit 10 --retries 5 "engine:${{ env.DRIVE_BASE_DIR }}/tokens/${CHANNEL}_token.json" "tokens/" || true
+          rclone copy --tpslimit 10 --retries 5 "engine:${{ env.DRIVE_BASE_DIR }}/tokens/schedule_tracker.json" "tokens/" || true
+          rclone copy --tpslimit 10 --retries 5 "engine:Colab_AutoVideoCreator/tokens/${CHANNEL}_token.json" "tokens/" || true
+
+      - name: Start CLIProxyAPI Antigravity Gateway
+        env:
+          CLIPROXY_AUTH_TOKENS: ${{ secrets.CLIPROXY_AUTH_TOKENS }}
+        run: |
+          BIN=""
+          CFG=""
+          if [ ! -f "antigravity_gateway/cli-proxy-api" ]; then
+            rclone copy --tpslimit 10 --retries 3 --contimeout 30s "engine:${{ env.DRIVE_BASE_DIR }}/antigravity_gateway" antigravity_gateway || true
+          fi
+          if [ -f "antigravity_gateway/cli-proxy-api" ]; then
+            chmod +x antigravity_gateway/cli-proxy-api
+            BIN="antigravity_gateway/cli-proxy-api"
+            CFG="antigravity_gateway/config.yaml"
+          else
+            curl -fsSL [https://github.com/router-for-me/CLIProxyAPI/releases/download/v8.0.31/CLIProxyAPI_8.0.31_linux_amd64.tar.gz](https://github.com/router-for-me/CLIProxyAPI/releases/download/v8.0.31/CLIProxyAPI_8.0.31_linux_amd64.tar.gz) | tar -xz || true
+            if [ -f "cli-proxy-api" ]; then
+              chmod +x cli-proxy-api
+              BIN="./cli-proxy-api"
+              printf "port: 8317\ndebug: false\nrequest-retry: 5\nantigravity:\n  enabled: true\n" > cliproxy_config.yaml
+              CFG="cliproxy_config.yaml"
+            fi
+          fi
+          mkdir -p ~/.cli-proxy-api
+          cp -f antigravity_gateway/accounts/*.json ~/.cli-proxy-api/ 2>/dev/null || true
+          if [ -n "$CLIPROXY_AUTH_TOKENS" ]; then
+            echo "$CLIPROXY_AUTH_TOKENS" | base64 -d | tar -xz -C ~/.cli-proxy-api/ 2>/dev/null || true
+          fi
+          if [ -n "$BIN" ] && [ -x "$BIN" ]; then
+            nohup $BIN -config $CFG > /tmp/cliproxy.log 2>&1 &
+            for i in $(seq 1 10); do
+              curl -s [http://127.0.0.1:8317/v1/models](http://127.0.0.1:8317/v1/models) > /dev/null 2>&1 && echo "[+] Antigravity Gateway LIVE!" && break
+              sleep 1
+            done
+          fi
+
+      - name: Run Full A-to-Z Continuous 3D Shorts Factory
+        env:
+          CHANNEL_NAME: ${{ inputs.channel_name || 'Chimp-Fi' }}
+          TOPIC: ${{ inputs.topic || '' }}
+          UPLOAD_TO_YOUTUBE: ${{ inputs.upload_to_youtube || 'false' }}
+          SKIP_VISION: ${{ inputs.skip_vision || 'false' }}
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_API_KEY_2: ${{ secrets.NVIDIA_API_KEY_2 }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          xvfb-run -a python3 -u shorts_3d_pipeline.py 2>&1 | tee /tmp/shorts_3d.log
+
+      - name: Sync Rendered Short, Topic History & Tokens Back to Drive
+        if: always()
+        run: |
+          CHANNEL="${{ inputs.channel_name || 'Chimp-Fi' }}"
+          rclone copy --tpslimit 10 --retries 5 "channels/$CHANNEL/to upload" "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/to upload" -v || true
+          rclone copy --tpslimit 10 --retries 5 "channels/$CHANNEL/uploaded" "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/uploaded" -v || true
+          rclone copy --tpslimit 10 --retries 5 "channels/$CHANNEL/used_shorts_topics.json" "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/" || true
+          rclone copy --tpslimit 10 --retries 5 "tokens/schedule_tracker.json" "engine:${{ env.DRIVE_BASE_DIR }}/tokens/" || true
+          rclone copy --tpslimit 10 --retries 5 "tokens/${CHANNEL}_token.json" "engine:${{ env.DRIVE_BASE_DIR }}/tokens/" || true
+          rclone copyto /tmp/shorts_3d.log "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/logs/shorts_3d_$(date +%Y%m%d_%H%M%S).log" || true
