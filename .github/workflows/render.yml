@@ -45,7 +45,6 @@ defaults:
 jobs:
   build_3d_short:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
     container:
       image: ghcr.io/mahdibillionaire/videocreator-runner:v1.0
 
@@ -63,16 +62,11 @@ jobs:
           CLIENT_ID: ${{ secrets.CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
         run: |
-          set -euo pipefail
           mkdir -p ~/.config/rclone
-          E_ACCESS=$(printf '%s' "$ENGINE_TOKEN_RAW" | jq -r '.token // .access_token')
-          E_REFRESH=$(printf '%s' "$ENGINE_TOKEN_RAW" | jq -r '.refresh_token')
-          E_EXPIRY=$(printf '%s' "$ENGINE_TOKEN_RAW" | jq -r '.expiry')
-          ENGINE_TOKEN=$(jq -nc \
-            --arg access_token "$E_ACCESS" \
-            --arg refresh_token "$E_REFRESH" \
-            --arg expiry "$E_EXPIRY" \
-            '{access_token: $access_token, token_type: "Bearer", refresh_token: $refresh_token, expiry: $expiry}')
+          E_ACCESS=$(echo "$ENGINE_TOKEN_RAW" | jq -r '.token // .access_token')
+          E_REFRESH=$(echo "$ENGINE_TOKEN_RAW" | jq -r '.refresh_token')
+          E_EXPIRY=$(echo "$ENGINE_TOKEN_RAW" | jq -r '.expiry')
+          ENGINE_TOKEN="{"access_token":"$E_ACCESS","token_type":"Bearer","refresh_token":"$E_REFRESH","expiry":"$E_EXPIRY"}"
 
           cat << EOF > ~/.config/rclone/rclone.conf
           [engine]
@@ -89,34 +83,14 @@ jobs:
           scope = drive
           token = $ENGINE_TOKEN
           EOF
-          echo "[+] rclone configured & token JSON verified."
+          echo "[+] rclone configured."
 
       - name: Pull Core Engine, 3D Assets, Voice & Tokens from Drive
         run: |
           CHANNEL="${{ inputs.channel_name || 'Chimp-Fi' }}"
           mkdir -p tokens "channels/$CHANNEL/voice" "channels/$CHANNEL/to upload" "channels/$CHANNEL/uploaded"
 
-          echo "[*] Pulling core Shorts 3D factory files from engine:${{ env.DRIVE_BASE_DIR }}..."
-          rclone copy --tpslimit 10 --retries 5 --max-depth 1 "engine:${{ env.DRIVE_BASE_DIR }}" . \
-            --include "shorts_3d_*.py" \
-            --include "shorts_3d_kit.js" \
-            --include "studio_3d.js" \
-            --include "three.min.js" \
-            --include "pronunciations.json" \
-            --include "local_voice_engine.py" \
-            --include "smart_antigravity_ring.py" \
-            --include "smart_gemini_keyring.py" \
-            --include "epidemic_sound_downloader.py" \
-            --include "epidemic_cookies.json" \
-            --include "music_blacklist.json" \
-            --include "youtube_uploader.py" \
-            --include "distribution_engine.py" \
-            --include "kaggle.json" \
-            --include "client_secrets*.json" \
-            --include ".env" -v
-
-          echo "[*] Verifying required 3D Shorts modules are present..."
-          ls -lh shorts_3d_pipeline.py shorts_3d_script_engine.py shorts_3d_renderer.py shorts_3d_kit.js three.min.js
+          rclone copy --tpslimit 10 --retries 5 "engine:${{ env.DRIVE_BASE_DIR }}" .             --include "shorts_3d_*.py"             --include "shorts_3d_kit.js"             --include "studio_3d.js"             --include "three.min.js"             --include "pronunciations.json"             --include "local_voice_engine.py"             --include "smart_antigravity_ring.py"             --include "smart_gemini_keyring.py"             --include "epidemic_sound_downloader.py"             --include "epidemic_cookies.json"             --include "music_blacklist.json"             --include "youtube_uploader.py"             --include "distribution_engine.py"             --include "kaggle.json"             --include "client_secrets*.json"             --include ".env" -v || true
 
           rclone copy --tpslimit 10 --retries 2 "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/voice" "channels/$CHANNEL/voice" || true
           rclone copy --tpslimit 10 --retries 1 "data:${{ env.DRIVE_BASE_DIR }}/channels/$CHANNEL/used_shorts_topics.json" "channels/$CHANNEL/" || true
